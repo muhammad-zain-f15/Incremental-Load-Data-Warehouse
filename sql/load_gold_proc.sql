@@ -39,7 +39,8 @@ BEGIN
         ratings_disabled = IF(s.trending_date >= dim_videos.last_seen_date,
         s.ratings_disabled,dim_videos.ratings_disabled),
         video_error_or_removed = IF(s.trending_date >= dim_videos.last_seen_date,
-        s.video_error_or_removed,dim_videos.video_error_or_removed);
+        s.video_error_or_removed,dim_videos.video_error_or_removed),
+        last_seen_date = GREATEST( dim_videos.last_seen_date, s.trending_date );
 
     insert ignore into
         dim_geo (country)
