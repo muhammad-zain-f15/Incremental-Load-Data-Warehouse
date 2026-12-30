@@ -4,14 +4,14 @@ from sqlalchemy import create_engine,text
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime
 
-engine = create_engine("mysql+pymysql://root:password@localhost:3306/yt_videos?charset=utf8")
+ENGINE = create_engine("mysql+pymysql://root:password@localhost:3306/yt_videos?charset=utf8")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = PROJECT_ROOT / "data" / "CAvideos.csv"
 region = "Canada"
 
 
-def check_connection():
+def check_connection(engine):
     try:
         with engine.connect() as conn:
             # Execute a lightweight query to force an actual connection
@@ -80,8 +80,11 @@ def silver_transform(engine):
     with engine.begin() as conn:
         conn.execute(text("call load_silver()"))
 
-
+def load_gold(engine):
+    with engine.begin() as conn:
+        conn.execute(text("call load_gold()"))
 
 current_time = datetime.now().strftime("%H:%M:%S")
-extract(region,engine,CSV_PATH,current_time)
-silver_transform(engine)
+extract(region,ENGINE,CSV_PATH,current_time)
+silver_transform(ENGINE)
+load_gold(ENGINE)
