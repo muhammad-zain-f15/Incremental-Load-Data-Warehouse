@@ -1,6 +1,7 @@
 DELIMITER  //
 CREATE PROCEDURE load_silver()
 BEGIN
+    truncate table clean_videos;
     INSERT into clean_videos
         select
         LEFT(
@@ -51,3 +52,5 @@ BEGIN
 end //
 
 DELIMITER;
+
+
