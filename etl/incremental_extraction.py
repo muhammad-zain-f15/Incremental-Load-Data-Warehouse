@@ -4,11 +4,23 @@ from sqlalchemy import create_engine,text
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime
 
-ENGINE = create_engine("mysql+pymysql://root:password@localhost:3306/yt_videos?charset=utf8")
+ENGINE = create_engine("mysql+pymysql://root:password@localhost:3306/yt_videos?charset=utf8mb4")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CSV_PATH = PROJECT_ROOT / "data" / "CAvideos.csv"
-region = "Canada"
+
+region_dict = {
+    'CA':'Canada',
+    'DE':'Germany',
+    'FR':'France',
+    'GB':'Greater Britain',
+    'IN':'India',
+    'JP':'Japan',
+    'KR':'South Korea',
+    'MX':'Mexico',
+    'RU':'Russia',
+    'US':'USA'
+}
+
 
 
 def check_connection(engine):
@@ -21,18 +33,18 @@ def check_connection(engine):
     except SQLAlchemyError as e:
         print(f"Connection failed: {e}")
 
+def get_batch_date(engine,region):
+    # get the latest date of etl run on the file of "region"
+    query = text("select max(batch_date) from etl_run_log where region =" \
+            ":region")
+    latest_date = None
+    with engine.connect() as conn:
+        latest_date = conn.execute(query, {"region": region}).scalar()
+    return latest_date
 
-
-def extract(region,engine,file_path,started_at):
+def extract(region,engine,file_path,started_at,latest_date):
 
     try:
-        # get the latest date of etl run on the file of "region"
-        query = text("select max(batch_date) from etl_run_log where region =" \
-        ":region")
-        latest_date = None
-        with engine.connect() as conn:
-            latest_date = conn.execute(query, {"region": region}).scalar()
-
         # read the whole file "file_path"
         df = pd.read_csv(file_path,encoding_errors='ignore')
         # convert mixed format date to pandas datetime
@@ -47,9 +59,10 @@ def extract(region,engine,file_path,started_at):
 
         print("batch_date = ",batch_date)
         # get the part of dataframe where trending_date = batch_date
-        df['country'] = region
+        
         df_new = df[df["trending_date"] == batch_date]
         # load that chunk(df_new) to bronze_videos sql table (if exist drop the table and insert new rows)
+        df_new['country'] = region
         
         with engine.begin() as conn:
             rows_affected = df_new.to_sql(
@@ -75,7 +88,6 @@ def extract(region,engine,file_path,started_at):
     finally:
         print("no issue")
 
-
 def silver_transform(engine):
     with engine.begin() as conn:
         conn.execute(text("call load_silver()"))
@@ -84,7 +96,16 @@ def load_gold(engine):
     with engine.begin() as conn:
         conn.execute(text("call load_gold()"))
 
-current_time = datetime.now().strftime("%H:%M:%S")
-extract(region,ENGINE,CSV_PATH,current_time)
-silver_transform(ENGINE)
-load_gold(ENGINE)
+
+
+files_path = Path("data").glob("*.csv")
+for path in files_path:
+    path = str(path)
+    current_time = datetime.now().strftime("%H:%M:%S")
+    region = region_dict.get(path[5:7],"Not Defined")
+    CSV_PATH = PROJECT_ROOT / path
+    print(CSV_PATH)
+    batch_date = get_batch_date(ENGINE,region)
+    extract(region,ENGINE,CSV_PATH,current_time,batch_date)
+    silver_transform(ENGINE)
+    load_gold(ENGINE)
