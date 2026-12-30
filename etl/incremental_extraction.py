@@ -1,0 +1,87 @@
+import pandas as pd
+from pathlib import Path
+from sqlalchemy import create_engine,text
+from sqlalchemy.exc import SQLAlchemyError
+from datetime import datetime
+
+engine = create_engine("mysql+pymysql://root:password@localhost:3306/yt_videos?charset=utf8")
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+CSV_PATH = PROJECT_ROOT / "data" / "CAvideos.csv"
+region = "Canada"
+
+
+def check_connection():
+    try:
+        with engine.connect() as conn:
+            # Execute a lightweight query to force an actual connection
+            result = conn.execute(text("SELECT 1"))
+            if result.scalar() == 1:
+                print("Connection established successfully!")
+    except SQLAlchemyError as e:
+        print(f"Connection failed: {e}")
+
+
+
+def extract(region,engine,file_path,started_at):
+
+    try:
+        # get the latest date of etl run on the file of "region"
+        query = text("select max(batch_date) from etl_run_log where region =" \
+        ":region")
+        latest_date = None
+        with engine.connect() as conn:
+            latest_date = conn.execute(query, {"region": region}).scalar()
+
+        # read the whole file "file_path"
+        df = pd.read_csv(file_path,encoding_errors='ignore')
+        # convert mixed format date to pandas datetime
+        df['trending_date'] = pd.to_datetime(df['trending_date'],format = "%y.%d.%m")
+        
+        # if latest date is not present choose the fist date(first row date col) of the file as batch_date else get the min(trending_date) > latest_date
+        if latest_date is None:
+            batch_date = df.loc[0,"trending_date"]
+        else:
+            latest_date = pd.to_datetime(latest_date)
+            batch_date = df.loc[df["trending_date"] > latest_date, "trending_date"].min()
+
+        print("batch_date = ",batch_date)
+        # get the part of dataframe where trending_date = batch_date
+        df['country'] = region
+        df_new = df[df["trending_date"] == batch_date]
+        # load that chunk(df_new) to bronze_videos sql table (if exist drop the table and insert new rows)
+        
+        with engine.begin() as conn:
+            rows_affected = df_new.to_sql(
+                name = "bronze_videos",
+                con=conn,
+                if_exists='replace',
+                index=False)
+
+        # insert extract run log into etl_run_log
+        log_query = text("INSERT INTO etl_run_log(region,batch_date,rows_extracted,started_at) values (:region,:batch_date,:rows_extracted,:started_at)")
+        # no of rows extracted
+        rows_extracted = len(df_new)
+        # log query values
+        log_data = {"region":region,"batch_date":batch_date,"rows_extracted":rows_extracted,"started_at":started_at}
+        # execute log query
+        with engine.begin() as conn:
+            conn.execute(log_query,log_data)
+
+    except SQLAlchemyError as e:
+        print("Error sql",e)
+    except Exception as e:
+        print("Error general",e)
+    finally:
+        print("no issue")
+
+
+def silver_transform(engine):
+    with engine.begin() as conn:
+        conn.execute(text("call load_silver()"))
+
+
+
+current_time = datetime.now().strftime("%H:%M:%S")
+extract(region,engine,CSV_PATH,current_time)
+silver_transform(engine)
