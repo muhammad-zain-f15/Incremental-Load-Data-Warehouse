@@ -18,7 +18,7 @@ CREATE TABLE dim_videos (
     comments_disabled varchar(10),
     ratings_disabled varchar(10),
     video_error_or_removed varchar(10),
-    is_valid bool default True
+    last_seen_date date
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 drop table IF EXISTS dim_geo;
