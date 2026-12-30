@@ -10,7 +10,3 @@ CREATE TABLE etl_run_log
     finished_at time,
     _error varchar(250)
 );
-
-select * from clean_videos;
-
-delete from etl_run_log;
