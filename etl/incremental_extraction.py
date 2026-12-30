@@ -42,7 +42,7 @@ def get_batch_date(engine,region):
         latest_date = conn.execute(query, {"region": region}).scalar()
     return latest_date
 
-def extract(region,engine,file_path,started_at,latest_date):
+def extract(region,engine,file_path,latest_date):
 
     try:
         # read the whole file "file_path"
@@ -59,27 +59,21 @@ def extract(region,engine,file_path,started_at,latest_date):
 
         print("batch_date = ",batch_date)
         # get the part of dataframe where trending_date = batch_date
-        
         df_new = df[df["trending_date"] == batch_date]
-        # load that chunk(df_new) to bronze_videos sql table (if exist drop the table and insert new rows)
+        # add region column to df_new
         df_new['country'] = region
-        
+        # load that chunk(df_new) to bronze_videos sql table (if exist drop the table and insert new rows)
         with engine.begin() as conn:
-            rows_affected = df_new.to_sql(
+            df_new.to_sql(
                 name = "bronze_videos",
                 con=conn,
                 if_exists='replace',
                 index=False)
 
-        # insert extract run log into etl_run_log
-        log_query = text("INSERT INTO etl_run_log(region,batch_date,rows_extracted,started_at) values (:region,:batch_date,:rows_extracted,:started_at)")
         # no of rows extracted
         rows_extracted = len(df_new)
-        # log query values
-        log_data = {"region":region,"batch_date":batch_date,"rows_extracted":rows_extracted,"started_at":started_at}
-        # execute log query
-        with engine.begin() as conn:
-            conn.execute(log_query,log_data)
+        return rows_extracted,batch_date
+        
 
     except SQLAlchemyError as e:
         print("Error sql",e)
@@ -96,16 +90,27 @@ def load_gold(engine):
     with engine.begin() as conn:
         conn.execute(text("call load_gold()"))
 
+def log_etl_run(engine, log_data):
+    # log query values
+    log_query = text("INSERT INTO etl_run_log(region,batch_date,rows_extracted,rows_loaded, rows_rejected, started_at, finished_at, _error)values (:region,:batch_date,:rows_extracted,:rows_loaded,:rows_rejected,:started_at, :finished_at, :_error)")
+    # execute log query
+    with engine.begin() as conn:
+        conn.execute(log_query,log_data)
+
 
 
 files_path = Path("data").glob("*.csv")
 for path in files_path:
     path = str(path)
-    current_time = datetime.now().strftime("%H:%M:%S")
+    start_time = datetime.now().strftime("%H:%M:%S")
     region = region_dict.get(path[5:7],"Not Defined")
     CSV_PATH = PROJECT_ROOT / path
-    print(CSV_PATH)
     batch_date = get_batch_date(ENGINE,region)
-    extract(region,ENGINE,CSV_PATH,current_time,batch_date)
+    rows_extracted,batch_date = extract(region,ENGINE,CSV_PATH,batch_date)
     silver_transform(ENGINE)
     load_gold(ENGINE)
+    finished_time = datetime.now().strftime("%H:%M:%S")
+    log_data = {"region":region, "batch_date":batch_date,"rows_extracted":rows_extracted,"rows_loaded":rows_extracted,"rows_rejected":0,"started_at":start_time,"finished_at":finished_time,"_error":"None"}
+    log_etl_run(ENGINE,log_data)
+
+
