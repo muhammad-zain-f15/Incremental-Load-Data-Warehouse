@@ -13,7 +13,8 @@ BEGIN
         category_id,
         comments_disabled,
         ratings_disabled,
-        video_error_or_removed
+        video_error_or_removed,
+        last_seen_date
     )
     select distinct
         video_key,
@@ -24,24 +25,21 @@ BEGIN
         category_id,
         comments_disabled,
         ratings_disabled,
-        video_error_or_removed
-    from clean_videos 
-    as new
+        video_error_or_removed,
+        trending_date
+    from clean_videos s
     /*
     scd type 1 
     update columns (comments_disbaled, ratings_disabled,video_error_or_removed) if 
     video_key exist already
     */
     ON DUPLICATE KEY UPDATE
-        comments_disabled = case 
-        when not (dim_videos.comments_disabled <=> new.comments_disabled) 
-        then new.comments_disabled else dim_videos.comments_disabled end,
-        ratings_disabled = case 
-        when not (dim_videos.ratings_disabled <=> new.ratings_disabled) 
-        then new.ratings_disabled else dim_videos.ratings_disabled end,
-        video_error_or_removed = case 
-        when not (dim_videos.video_error_or_removed <=> new.video_error_or_removed) 
-        then new.video_error_or_removed else dim_videos.video_error_or_removed end;
+        comments_disabled = IF(s.trending_date >= dim_videos.last_seen_date,
+        s.comments_disabled,dim_videos.comments_disabled),
+        ratings_disabled = IF(s.trending_date >= dim_videos.last_seen_date,
+        s.ratings_disabled,dim_videos.ratings_disabled),
+        video_error_or_removed = IF(s.trending_date >= dim_videos.last_seen_date,
+        s.video_error_or_removed,dim_videos.video_error_or_removed);
 
     insert ignore into
         dim_geo (country)
