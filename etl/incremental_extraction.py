@@ -57,6 +57,9 @@ def extract(region,engine,file_path,latest_date):
             latest_date = pd.to_datetime(latest_date)
             batch_date = df.loc[df["trending_date"] > latest_date, "trending_date"].min()
 
+        if pd.isna(batch_date):
+            return 0, None
+
         print("batch_date = ",batch_date)
         # get the part of dataframe where trending_date = batch_date
         df_new = df[df["trending_date"] == batch_date]
@@ -79,8 +82,6 @@ def extract(region,engine,file_path,latest_date):
         print("Error sql",e)
     except Exception as e:
         print("Error general",e)
-    finally:
-        print("no issue")
 
 def silver_transform(engine):
     with engine.begin() as conn:
@@ -99,11 +100,10 @@ def log_etl_run(engine, log_data):
 
 
 
-files_path = Path("data").glob("*.csv")
+files_path = (PROJECT_ROOT / "data").glob("*.csv")
 for path in files_path:
-    path = str(path)
     start_time = datetime.now().strftime("%H:%M:%S")
-    region = region_dict.get(path[5:7],"Not Defined")
+    region = region_dict.get(path.name[:2],"Not Defined")
     CSV_PATH = PROJECT_ROOT / path
     batch_date = get_batch_date(ENGINE,region)
     rows_extracted,batch_date = extract(region,ENGINE,CSV_PATH,batch_date)
