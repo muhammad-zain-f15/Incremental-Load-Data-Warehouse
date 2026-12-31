@@ -75,8 +75,7 @@ BEGIN
     dislikes = case when not(fact_trending_videos.dislikes <=> values(dislikes)) 
             then values(dislikes) else fact_trending_videos.dislikes end,
     comment_count = case when not(fact_trending_videos.comment_count <=> values(comment_count)) 
-            then values(likes) else fact_trending_videos.comment_count end
-    ;
+            then values(comment_count) else fact_trending_videos.comment_count end;
 
 
 end //
