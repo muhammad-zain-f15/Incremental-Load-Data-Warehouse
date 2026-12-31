@@ -1,12 +1,12 @@
 import pandas as pd
-from pathlib import Path
+import glob
 from sqlalchemy import create_engine,text
 from sqlalchemy.exc import SQLAlchemyError
 from datetime import datetime
 
 ENGINE = create_engine("mysql+pymysql://root:password@localhost:3306/yt_videos?charset=utf8mb4")
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 
 region_dict = {
     'CA':'Canada',
@@ -94,15 +94,14 @@ def log_etl_run(engine, log_data):
 
 
 
-files_path = (PROJECT_ROOT / "data").glob("*.csv")
+files_path = glob.glob("../data/*.csv")
 
 def main():
     for path in files_path:
         start_time = datetime.now().strftime("%H:%M:%S")
-        region = region_dict.get(path.name[:2],"Not Defined")
-        CSV_PATH = PROJECT_ROOT / path
+        region = region_dict.get(path[8:10],"Not Defined")
         batch_date = get_batch_date(ENGINE,region)
-        rows_extracted,batch_date = extract(region,ENGINE,CSV_PATH,batch_date)
+        rows_extracted,batch_date = extract(region,ENGINE,path,batch_date)
 
         if batch_date == None and rows_extracted == 0:
             continue
@@ -114,4 +113,6 @@ def main():
         log_data = {"region":region, "batch_date":batch_date,"rows_extracted":rows_extracted,"rows_loaded":rows_extracted,"rows_rejected":0,"started_at":start_time,"finished_at":finished_time,"_error":"None"}
         log_etl_run(ENGINE,log_data)
 
+
+main()
 
