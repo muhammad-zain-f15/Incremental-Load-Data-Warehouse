@@ -34,6 +34,8 @@ BEGIN
     video_key exist already
     */
     ON DUPLICATE KEY UPDATE
+        category_id = IF(s.trending_date >= dim_videos.last_seen_date,
+        s.category_id,dim_videos.category_id),
         comments_disabled = IF(s.trending_date >= dim_videos.last_seen_date,
         s.comments_disabled,dim_videos.comments_disabled),
         ratings_disabled = IF(s.trending_date >= dim_videos.last_seen_date,
