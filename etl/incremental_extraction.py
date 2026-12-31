@@ -101,16 +101,23 @@ def log_etl_run(engine, log_data):
 
 
 files_path = (PROJECT_ROOT / "data").glob("*.csv")
-for path in files_path:
-    start_time = datetime.now().strftime("%H:%M:%S")
-    region = region_dict.get(path.name[:2],"Not Defined")
-    CSV_PATH = PROJECT_ROOT / path
-    batch_date = get_batch_date(ENGINE,region)
-    rows_extracted,batch_date = extract(region,ENGINE,CSV_PATH,batch_date)
-    silver_transform(ENGINE)
-    load_gold(ENGINE)
-    finished_time = datetime.now().strftime("%H:%M:%S")
-    log_data = {"region":region, "batch_date":batch_date,"rows_extracted":rows_extracted,"rows_loaded":rows_extracted,"rows_rejected":0,"started_at":start_time,"finished_at":finished_time,"_error":"None"}
-    log_etl_run(ENGINE,log_data)
+
+def main():
+    for path in files_path:
+        start_time = datetime.now().strftime("%H:%M:%S")
+        region = region_dict.get(path.name[:2],"Not Defined")
+        CSV_PATH = PROJECT_ROOT / path
+        batch_date = get_batch_date(ENGINE,region)
+        rows_extracted,batch_date = extract(region,ENGINE,CSV_PATH,batch_date)
+
+        if batch_date == None and rows_extracted == 0:
+            continue
+
+        silver_transform(ENGINE)
+        load_gold(ENGINE)
+        
+        finished_time = datetime.now().strftime("%H:%M:%S")
+        log_data = {"region":region, "batch_date":batch_date,"rows_extracted":rows_extracted,"rows_loaded":rows_extracted,"rows_rejected":0,"started_at":start_time,"finished_at":finished_time,"_error":"None"}
+        log_etl_run(ENGINE,log_data)
 
 
