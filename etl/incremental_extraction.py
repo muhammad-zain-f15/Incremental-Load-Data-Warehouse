@@ -44,44 +44,38 @@ def get_batch_date(engine,region):
 
 def extract(region,engine,file_path,latest_date):
 
-    try:
-        # read the whole file "file_path"
-        df = pd.read_csv(file_path,encoding_errors='ignore')
-        # convert mixed format date to pandas datetime
-        df['trending_date'] = pd.to_datetime(df['trending_date'],format = "%y.%d.%m")
+    # read the whole file "file_path"
+    df = pd.read_csv(file_path,encoding_errors='ignore')
+    # convert mixed format date to pandas datetime
+    df['trending_date'] = pd.to_datetime(df['trending_date'],format = "%y.%d.%m")
+    
+    # if latest date is not present choose the fist date(first row date col) of the file as batch_date else get the min(trending_date) > latest_date
+    if latest_date is None:
+        batch_date = df.loc[0,"trending_date"]
+    else:
+        latest_date = pd.to_datetime(latest_date)
+        batch_date = df.loc[df["trending_date"] > latest_date, "trending_date"].min()
+
+    if pd.isna(batch_date):
+        return 0, None
+
+    print("batch_date = ",batch_date)
+    # get the part of dataframe where trending_date = batch_date
+    df_new = df[df["trending_date"] == batch_date]
+    # add region column to df_new
+    df_new['country'] = region
+    # load that chunk(df_new) to bronze_videos sql table (if exist drop the table and insert new rows)
+    with engine.begin() as conn:
+        df_new.to_sql(
+            name = "bronze_videos",
+            con=conn,
+            if_exists='replace',
+            index=False)
+
+    # no of rows extracted
+    rows_extracted = len(df_new)
+    return rows_extracted,batch_date
         
-        # if latest date is not present choose the fist date(first row date col) of the file as batch_date else get the min(trending_date) > latest_date
-        if latest_date is None:
-            batch_date = df.loc[0,"trending_date"]
-        else:
-            latest_date = pd.to_datetime(latest_date)
-            batch_date = df.loc[df["trending_date"] > latest_date, "trending_date"].min()
-
-        if pd.isna(batch_date):
-            return 0, None
-
-        print("batch_date = ",batch_date)
-        # get the part of dataframe where trending_date = batch_date
-        df_new = df[df["trending_date"] == batch_date]
-        # add region column to df_new
-        df_new['country'] = region
-        # load that chunk(df_new) to bronze_videos sql table (if exist drop the table and insert new rows)
-        with engine.begin() as conn:
-            df_new.to_sql(
-                name = "bronze_videos",
-                con=conn,
-                if_exists='replace',
-                index=False)
-
-        # no of rows extracted
-        rows_extracted = len(df_new)
-        return rows_extracted,batch_date
-        
-
-    except SQLAlchemyError as e:
-        print("Error sql",e)
-    except Exception as e:
-        print("Error general",e)
 
 def silver_transform(engine):
     with engine.begin() as conn:
