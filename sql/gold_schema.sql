@@ -6,7 +6,9 @@ video_error_or_removed)
 dim_geo(country_id,country)
 */
 
+DROP TABLE IF EXISTS fact_trending_videos;
 drop table IF EXISTS dim_videos;
+drop table IF EXISTS dim_geo;
 
 CREATE TABLE dim_videos (
     video_key varchar(11) Primary key,
@@ -21,14 +23,11 @@ CREATE TABLE dim_videos (
     last_seen_date date
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
-drop table IF EXISTS dim_geo;
 
 CREATE TABLE dim_geo (
     geo_id int AUTO_INCREMENT primary key,
     country varchar(100) not null unique
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
-
-DROP TABLE IF EXISTS fact_trending_videos;
 
 CREATE TABLE fact_trending_videos (
     trending_video_id INT AUTO_INCREMENT PRIMARY KEY,
