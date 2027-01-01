@@ -31,6 +31,7 @@ Each run parses the whole CSV, but loads only one date into the warehouse.
 
 ## Gold model
 
+![Star Schema](docs/data_model.png)
 | Table | Grain | Key |
 |---|---|---|
 | `fact_trending_videos` | video, country, trending date | unique `(video_key, geo_id, trending_date)` |
