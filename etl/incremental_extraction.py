@@ -113,6 +113,6 @@ def main():
         log_data = {"region":region, "batch_date":batch_date,"rows_extracted":rows_extracted,"rows_loaded":rows_extracted,"rows_rejected":0,"started_at":start_time,"finished_at":finished_time,"_error":"None"}
         log_etl_run(ENGINE,log_data)
 
-
-main()
+if __name__ == "__main__":
+    main()
 
