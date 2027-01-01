@@ -47,28 +47,8 @@ For existing videos, `category_id` and the three status flags are overwritten on
 ```
 etl/incremental_extraction.py   pipeline entry point
 sql/                            schemas and stored procedures
-docs/architecture.svg           diagram
-data/                           CSV files (not committed)
-```
-
-## Setup
-
-Requires Python 3, MySQL 8 and Ubuntu (for the timer).
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install pandas sqlalchemy pymysql cryptography
-
-mysql -u root -p -e "CREATE DATABASE yt_videos CHARACTER SET utf8mb4"
-for f in ddl silver_schema gold_schema load_silver_proc load_gold_proc; do
-  mysql -u root -p yt_videos < sql/$f.sql
-done
-```
-
-Put the dataset's CSV files (`USvideos.csv`, `CAvideos.csv`, ...) in `data/`, set your MySQL login in `ENGINE` inside the script, then run:
-
-```bash
-.venv/bin/python etl/incremental_extraction.py
+docs/architecture.svg and datamodel.png diagram
+data/                           
 ```
 
 ## Orchestration
